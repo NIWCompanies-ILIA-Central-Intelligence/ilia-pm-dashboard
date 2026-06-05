@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ILIA PM Dashboard — Active Projects</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue-deep: #004372; --blue-mid: #0076BD; --blue-light: #66A4D9;
+    --blue-pale: #EBF4FB; --green: #30934C; --green-pale: #E6F5EA;
+    --white: #FFFFFF; --off-white: #F5F7FA; --ink: #0D1F2D;
+    --muted: #6B7E8F; --border: #D4DFE9;
+    --amber: #F4A623; --amber-pale: #FEF4E3;
+    --red: #DC2626; --red-pale: #FEF2F2;
+    --purple: #7C3AED; --purple-pale: #F3EFFE;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--off-white); color: var(--ink); }
+  a { text-decoration: none; color: inherit; }
+
+  /* TOPBAR */
+  .topbar {
+    background: var(--white); border-bottom: 1px solid var(--border);
+    padding: 12px 32px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--muted); padding: 6px 12px;
+    border: 1px solid var(--border); border-radius: 6px;
+    background: var(--off-white); transition: all 0.15s;
+  }
+  .back-btn:hover { color: var(--blue-mid); border-color: var(--blue-mid); background: var(--blue-pale); }
+  .page-title { font-weight: 700; font-size: 15px; color: var(--ink); }
+  .page-subtitle { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .filter-btn {
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--white); color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .filter-btn.active { background: var(--blue-mid); color: white; border-color: var(--blue-mid); }
+  .filter-btn:hover:not(.active) { border-color: var(--blue-mid); color: var(--blue-mid); }
+
+  /* MAIN */
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  /* SUMMARY STRIP */
+  .summary-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 28px; }
+  @media(max-width:900px){ .summary-strip { grid-template-columns: repeat(3,1fr); } }
+  .sum-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .sum-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .sum-card.s-total::before { background: var(--blue-mid); }
+  .sum-card.s-blocked::before { background: var(--red); }
+  .sum-card.s-progress::before { background: var(--amber); }
+  .sum-card.s-review::before { background: var(--purple); }
+  .sum-card.s-blockers::before { background: var(--red); }
+  .sum-card.s-overdue::before { background: #9B5500; }
+  .sum-num { font-family: 'DM Mono',monospace; font-size: 28px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+  .sum-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  /* TABLE */
+  .table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 28px; }
+  .table-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .table-title { font-weight: 700; font-size: 13.5px; color: var(--ink); }
+  .table-count { font-family: 'DM Mono',monospace; font-size: 11px; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 10px 16px; text-align: left;
+    font-size: 10.5px; font-family: 'DM Mono',monospace; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--border); background: var(--off-white);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; cursor: pointer; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--off-white); }
+  tbody td { padding: 13px 16px; font-size: 12.5px; vertical-align: middle; }
+
+  .td-project { display: flex; align-items: center; gap: 10px; }
+  .td-icon { font-size: 18px; width: 32px; height: 32px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .td-name { font-weight: 700; color: var(--ink); font-size: 13px; line-height: 1.3; }
+  .td-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .sp-blocked { background: var(--red-pale); color: var(--red); }
+  .sp-progress { background: var(--blue-pale); color: var(--blue-mid); }
+  .sp-review { background: var(--purple-pale); color: var(--purple); }
+  .sp-complete { background: var(--green-pale); color: var(--green); }
+
+  .phase-mini { display: flex; gap: 3px; }
+  .phase-mini-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--border); }
+  .phase-mini-dot.done { background: var(--green); }
+  .phase-mini-dot.active { background: var(--blue-mid); }
+  .phase-mini-dot.blocked { background: var(--red); }
+
+  .blocker-count { display: inline-flex; align-items: center; gap: 4px; background: var(--red-pale); color: var(--red); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+  .no-blockers { color: var(--muted); font-size: 11.5px; }
+
+  .td-link { color: var(--blue-mid); font-size: 11.5px; font-weight: 500; }
+  .td-link:hover { text-decoration: underline; }
+
+  .priority-high { color: var(--red); font-weight: 700; font-size: 11.5px; }
+  .priority-med { color: var(--amber); font-weight: 700; font-size: 11.5px; }
+  .priority-low { color: var(--green); font-weight: 600; font-size: 11.5px; }
+
+  /* BLOCKER DETAIL TABLE */
+  .blocker-row { background: #FFFAFA; }
+  .blocker-row td { padding: 0; }
+  .blocker-detail { padding: 12px 16px 12px 58px; border-top: 1px solid #FECACA; }
+  .blocker-item { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #FEE2E2; }
+  .blocker-item:last-child { border-bottom: none; }
+  .blocker-badge { background: var(--red-pale); color: var(--red); font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; height: fit-content; margin-top: 1px; }
+  .blocker-desc { font-size: 12px; color: var(--ink); line-height: 1.5; flex: 1; }
+  .blocker-owner { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* ACTION ITEMS */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 28px; }
+  @media(max-width:700px){ .action-grid { grid-template-columns: 1fr; } }
+  .action-card { background: var(--white); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .action-card-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .action-card-title { font-weight: 700; font-size: 13px; color: var(--ink); }
+  .action-items-list { padding: 0; }
+  .action-item { padding: 11px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
+  .action-item:last-child { border-bottom: none; }
+  .ai-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .ai-urgent { background: var(--red); }
+  .ai-normal { background: var(--blue-mid); }
+  .ai-waiting { background: var(--amber); }
+  .ai-text { color: var(--ink); flex: 1; line-height: 1.45; }
+  .ai-owner { color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+  /* SECTION LABEL */
+  .section-label { font-family: 'DM Mono',monospace; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .expand-btn { font-size: 11px; color: var(--blue-mid); cursor: pointer; }
+  .expand-btn:hover { text-decoration: underline; }
+
+  footer { text-align: center; padding: 20px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--border); }
+  footer a { color: var(--blue-mid); }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-project-board/" class="back-btn">← Project Board</a>
+    <div>
+      <div class="page-title">PM Dashboard — Active Projects</div>
+      <div class="page-subtitle">NIW Companies · ILIA Platform · Updated Jun 5, 2026</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="filter-btn active" onclick="filterProjects('all')">All Projects</button>
+    <button class="filter-btn" onclick="filterProjects('blocked')" style="border-color:#FECACA;color:var(--red);">🚨 Blocked</button>
+    <button class="filter-btn" onclick="filterProjects('progress')">⚡ In Progress</button>
+    <button class="filter-btn" onclick="filterProjects('review')">👁 In Review</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- SUMMARY STRIP -->
+  <div class="summary-strip">
+    <div class="sum-card s-total">
+      <div class="sum-num">3</div>
+      <div class="sum-label">Total Active Projects</div>
+    </div>
+    <div class="sum-card s-blocked">
+      <div class="sum-num" style="color:var(--red);">1</div>
+      <div class="sum-label">Blocked Projects</div>
+    </div>
+    <div class="sum-card s-progress">
+      <div class="sum-num" style="color:var(--amber);">1</div>
+      <div class="sum-label">In Progress</div>
+    </div>
+    <div class="sum-card s-review">
+      <div class="sum-num" style="color:var(--purple);">1</div>
+      <div class="sum-label">In Review</div>
+    </div>
+    <div class="sum-card s-blockers">
+      <div class="sum-num" style="color:var(--red);">2</div>
+      <div class="sum-label">Open Blockers</div>
+    </div>
+    <div class="sum-card s-overdue">
+      <div class="sum-num" style="color:#9B5500;">0</div>
+      <div class="sum-label">Overdue Items</div>
+    </div>
+  </div>
+
+  <!-- PROJECT LIST TABLE -->
+  <div class="section-label">Project Overview</div>
+  <div class="table-wrap">
+    <div class="table-header">
+      <span class="table-title">All Active Projects</span>
+      <span class="table-count">3 projects · Last updated Jun 5, 2026</span>
+    </div>
+    <table id="projectTable">
+      <thead>
+        <tr>
+          <th style="width:280px;">Project</th>
+          <th>Status</th>
+          <th>Owner</th>
+          <th>Phase</th>
+          <th>Priority</th>
+          <th>Blockers</th>
+          <th>JIRA</th>
+          <th>Prototype</th>
+          <th>Last Update</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <!-- DBR -->
+        <tr data-status="blocked" onclick="toggleBlockers('dbr-blockers', this)">
+          <td>
+            <div class="td-project">
+              <div class="td-icon" style="background:#FEF2F2;">📋</div>
+              <div>
+                <div class="td-name">DBR MVP</div>
+                <div class="td-sub">Death Benefit Reduction Automation</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="status-pill sp-blocked">🚨 Blocked</span></td>
+          <td style="color:var(--ink);font-weight:500;">Jamin Austin</td>
+          <td>
+            <div style="margin-bottom:3px;font-size:11px;color:var(--muted);">Phase 1 of 4</div>
+            <div class="phase-mini">
+              <div class="phase-mini-dot blocked"></div>
+              <div class="phase-mini-dot"></div>
+              <div class="phase-mini-dot"></div>
+              <div class="phase-mini-dot"></div>
+            </div>
+          </td>
+          <td><span class="priority-high">🔴 High</span></td>
+          <td><span class="blocker-count">🚨 2 open</span></td>
+          <td><a href="https://simplicitygh.atlassian.net/browse/NIWD-1735" target="_blank" class="td-link" onclick="event.stopPropagation()">NIWD-1735 →</a></td>
+          <td><a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-dbr-workflow/" target="_blank" class="td-link" onclick="event.stopPropagation()">DBR Workflow →</a></td>
+          <td style="color:var(--muted);font-size:11.5px;">Jun 5, 2026</td>
+        </tr>
+        <!-- DBR Blocker Detail -->
+        <tr class="blocker-row" id="dbr-blockers" style="display:none;">
+          <td colspan="9">
+            <div class="blocker-detail">
+              <div class="blocker-item">
+                <span class="blocker-badge">B1 — Critical</span>
+                <div>
+                  <div class="blocker-desc">Data Readiness: <code>deathBenefitReduction</code> field blank/zero for majority of Year 10–15 policies (27,649 rows in DOMO). ILIA must hold accurate data before any DBR notice can be triggered.</div>
+                  <div class="blocker-owner">Owner: Dev/Data team · Ticket: NIWD-1735</div>
+                </div>
+              </div>
+              <div class="blocker-item">
+                <span class="blocker-badge">B2 — In Progress</span>
+                <div>
+                  <div class="blocker-desc">DocuSign implementation not started — awaiting Chris Lane. ILIA triggers DocuSign to generate, distribute, and collect signatures on the DBR form.</div>
+                  <div class="blocker-owner">Owner: Chris Lane (DocuSign SME) · Blocking: Phase 1 build start</div>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+
+        <!-- MASTER SETTLOR -->
+        <tr data-status="progress">
+          <td>
+            <div class="td-project">
+              <div class="td-icon" style="background:#EDF7F1;">🏛️</div>
+              <div>
+                <div class="td-name">Master Settlor Portal</div>
+                <div class="td-sub">Settlor dashboard — policies, trusts, servicing</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="status-pill sp-progress">⚡ In Progress</span></td>
+          <td style="color:var(--ink);font-weight:500;">Jamin Austin</td>
+          <td>
+            <div style="margin-bottom:3px;font-size:11px;color:var(--muted);">Phase 2 of 4</div>
+            <div class="phase-mini">
+              <div class="phase-mini-dot done"></div>
+              <div class="phase-mini-dot active"></div>
+              <div class="phase-mini-dot"></div>
+              <div class="phase-mini-dot"></div>
+            </div>
+          </td>
+          <td><span class="priority-med">🟡 Medium</span></td>
+          <td><span class="no-blockers">— None</span></td>
+          <td><a href="https://simplicitygh.atlassian.net" target="_blank" class="td-link">Confluence →</a></td>
+          <td><a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-master-settlor/" target="_blank" class="td-link">Live Prototype →</a></td>
+          <td style="color:var(--muted);font-size:11.5px;">Jun 5, 2026</td>
+        </tr>
+
+        <!-- AGENT GUIDE -->
+        <tr data-status="review">
+          <td>
+            <div class="td-project">
+              <div class="td-icon" style="background:#E8F5E9;">📖</div>
+              <div>
+                <div class="td-name">Agent Guide</div>
+                <div class="td-sub">Interactive web experience — 60-slide PPTX</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="status-pill sp-review">👁 In Review</span></td>
+          <td style="color:var(--ink);font-weight:500;">Jamin Austin</td>
+          <td>
+            <div style="margin-bottom:3px;font-size:11px;color:var(--muted);">Phase 3 of 4 — Review</div>
+            <div class="phase-mini">
+              <div class="phase-mini-dot done"></div>
+              <div class="phase-mini-dot done"></div>
+              <div class="phase-mini-dot active"></div>
+              <div class="phase-mini-dot"></div>
+            </div>
+          </td>
+          <td><span class="priority-low">🟢 Low</span></td>
+          <td><span class="no-blockers">— None</span></td>
+          <td><a href="https://simplicitygh.atlassian.net" target="_blank" class="td-link">Confluence →</a></td>
+          <td><a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-agent-guide/" target="_blank" class="td-link">Live Guide →</a></td>
+          <td style="color:var(--muted);font-size:11.5px;">Jun 3, 2026</td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ACTION ITEMS + NEXT STEPS -->
+  <div class="section-label">Action Items & Next Steps</div>
+  <div class="action-grid">
+
+    <div class="action-card">
+      <div class="action-card-header">
+        <span class="action-card-title">🚨 Immediate Actions Required</span>
+        <span style="font-size:11px;color:var(--red);font-weight:600;">2 urgent</span>
+      </div>
+      <div class="action-items-list">
+        <div class="action-item">
+          <div class="ai-dot ai-urgent"></div>
+          <div>
+            <div class="ai-text">Resolve DBR data readiness — deathBenefitReduction field missing for 27,649 policies</div>
+            <div class="ai-owner">Owner: Dev/Data team · Project: DBR MVP · Blocking Phase 1</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-urgent"></div>
+          <div>
+            <div class="ai-text">Schedule DocuSign implementation kickoff with Chris Lane</div>
+            <div class="ai-owner">Owner: Jamin Austin + Chris Lane · Project: DBR MVP · Blocking Phase 1</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-normal"></div>
+          <div>
+            <div class="ai-text">Complete IT/compliance review for Google Drive connection to Claude</div>
+            <div class="ai-owner">Owner: Jamin Austin · CIH Infrastructure · Blocking Drive access</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div class="action-card-header">
+        <span class="action-card-title">⏳ Waiting On</span>
+        <span style="font-size:11px;color:var(--amber);font-weight:600;">3 pending</span>
+      </div>
+      <div class="action-items-list">
+        <div class="action-item">
+          <div class="ai-dot ai-waiting"></div>
+          <div>
+            <div class="ai-text">Mohit — Bitbucket backend mirror push to GitHub ilia-backend repo</div>
+            <div class="ai-owner">Waiting on: Mohit (mohit-simsaw) · Ticket: NIWD-1734</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-waiting"></div>
+          <div>
+            <div class="ai-text">IT Admin — Node.js install approval on Jamin's work laptop for local dev</div>
+            <div class="ai-owner">Waiting on: Simplicity Group IT Admin</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-waiting"></div>
+          <div>
+            <div class="ai-text">Agent Guide review sign-off before moving to Phase 4 (final delivery)</div>
+            <div class="ai-owner">Waiting on: NIW team review · Project: Agent Guide</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div class="action-card-header">
+        <span class="action-card-title">🔜 Up Next</span>
+        <span style="font-size:11px;color:var(--blue-mid);font-weight:600;">By project</span>
+      </div>
+      <div class="action-items-list">
+        <div class="action-item">
+          <div class="ai-dot ai-urgent"></div>
+          <div>
+            <div class="ai-text"><strong>DBR:</strong> Unblock B1 + B2, then begin Phase 1 — DocuSign signing ceremony build</div>
+            <div class="ai-owner">Depends on: Data fix + Chris Lane kickoff</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-normal"></div>
+          <div>
+            <div class="ai-text"><strong>Master Settlor:</strong> Complete Phase 2 — Settings screen + deeper servicing detail</div>
+            <div class="ai-owner">No blockers · Can start now</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-normal"></div>
+          <div>
+            <div class="ai-text"><strong>Agent Guide:</strong> Collect review feedback → Phase 4 final delivery</div>
+            <div class="ai-owner">Depends on: Review sign-off</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-card">
+      <div class="action-card-header">
+        <span class="action-card-title">🏗️ CIH Infrastructure</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:600;">Platform setup</span>
+      </div>
+      <div class="action-items-list">
+        <div class="action-item">
+          <div class="ai-dot ai-waiting"></div>
+          <div>
+            <div class="ai-text">GitHub codebase mirror — backend + frontend pending Mohit push</div>
+            <div class="ai-owner">JIRA: <a href="https://simplicitygh.atlassian.net/browse/NIWD-1734" style="color:var(--blue-mid);">NIWD-1734</a></div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-waiting"></div>
+          <div>
+            <div class="ai-text">Create ILIA Central Intelligence Shared Drive (needs IT Workspace admin)</div>
+            <div class="ai-owner">Waiting on: Simplicity Group IT Admin</div>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="ai-dot ai-normal"></div>
+          <div>
+            <div class="ai-text">Upgrade to Claude Team plan for company-wide rollout</div>
+            <div class="ai-owner">Decision needed: Team vs Enterprise plan</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<footer>
+  ILIA PM Dashboard · NIW Companies / Simplicity Group ·
+  <a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-project-board/">Project Board</a> ·
+  <a href="https://niwcompanies-ilia-central-intelligence.github.io/ilia-hub-team/">CIH Hub</a> ·
+  <a href="https://simplicitygh.atlassian.net/jira">JIRA</a>
+</footer>
+
+<script>
+function filterProjects(status) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  const rows = document.querySelectorAll('#projectTable tbody tr:not(.blocker-row)');
+  rows.forEach(row => {
+    const s = row.getAttribute('data-status');
+    row.style.display = (status === 'all' || s === status) ? '' : 'none';
+    // hide blocker rows too
+    const next = row.nextElementSibling;
+    if (next && next.classList.contains('blocker-row')) {
+      next.style.display = 'none';
+    }
+  });
+}
+
+function toggleBlockers(id, row) {
+  const detail = document.getElementById(id);
+  if (!detail) return;
+  const isOpen = detail.style.display !== 'none';
+  detail.style.display = isOpen ? 'none' : 'table-row';
+}
+</script>
+</body>
+</html>
